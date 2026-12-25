@@ -6,7 +6,7 @@
 /*   By: eyared <eyared@student.42.fr>              +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/03 16:48:54 by eyared            #+#    #+#             */
-/*   Updated: 2026/12/05 16:55:37 by eyared           ###   ########.fr       */
+/*   Updated: 2026/12/25 15:14:03 by eyared           ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -40,7 +40,6 @@ static void	release_dongles(t_coder *coder)
 	coder->right->in_use = 0;
 	coder->right->ready_at = ready_at;
 	pthread_mutex_unlock(&coder->right->mutex);
-	pthread_cond_broadcast(&sim->table_cond);
 	pthread_mutex_unlock(&sim->table_mutex);
 }
 

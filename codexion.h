@@ -6,7 +6,7 @@
 /*   By: eyared <eyared@student.42.fr>              +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/02 13:05:12 by eyared            #+#    #+#             */
-/*   Updated: 2026/12/05 16:42:31 by eyared           ###   ########.fr       */
+/*   Updated: 2026/12/25 15:15:21 by eyared           ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -59,7 +59,6 @@ typedef struct s_sim
 	pthread_mutex_t	stop_mutex;
 	pthread_mutex_t	print_mutex;
 	pthread_mutex_t	table_mutex;
-	pthread_cond_t	table_cond;
 	pthread_t		monitor;
 	struct s_coder	*coders;
 	t_dongle		*dongles;
@@ -85,7 +84,6 @@ void	cleanup_sim(t_sim *sim);
 long	now_ms(void);
 long	sim_time(t_sim *sim);
 void	sleep_ms(t_sim *sim, long ms);
-void	timeout_in_ms(struct timespec *ts, long ms);
 
 int		is_stopped(t_sim *sim);
 void	stop_simulation(t_sim *sim);

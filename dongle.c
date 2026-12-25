@@ -6,7 +6,7 @@
 /*   By: eyared <eyared@student.42.fr>              +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/03 14:12:30 by eyared            #+#    #+#             */
-/*   Updated: 2026/12/05 17:20:08 by eyared           ###   ########.fr       */
+/*   Updated: 2026/12/25 15:12:47 by eyared           ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -65,9 +65,8 @@ static int	try_start(t_coder *coder)
 
 int	take_dongles(t_coder *coder, t_request req)
 {
-	struct timespec	timeout;
-	t_sim			*sim;
-	int				started;
+	t_sim	*sim;
+	int		started;
 
 	sim = coder->sim;
 	pthread_mutex_lock(&sim->table_mutex);
@@ -80,8 +79,9 @@ int	take_dongles(t_coder *coder, t_request req)
 	started = try_start(coder);
 	while (!started && !is_stopped(sim))
 	{
-		timeout_in_ms(&timeout, 1);
-		pthread_cond_timedwait(&sim->table_cond, &sim->table_mutex, &timeout);
+		pthread_mutex_unlock(&sim->table_mutex);
+		usleep(100);
+		pthread_mutex_lock(&sim->table_mutex);
 		started = try_start(coder);
 	}
 	pthread_mutex_unlock(&sim->table_mutex);

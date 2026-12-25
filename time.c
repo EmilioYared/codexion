@@ -6,7 +6,7 @@
 /*   By: eyared <eyared@student.42.fr>              +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/02 15:02:39 by eyared            #+#    #+#             */
-/*   Updated: 2026/12/03 10:14:21 by eyared           ###   ########.fr       */
+/*   Updated: 2026/12/25 15:17:54 by eyared           ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -32,15 +32,4 @@ void	sleep_ms(t_sim *sim, long ms)
 	end = now_ms() + ms;
 	while (now_ms() < end && !is_stopped(sim))
 		usleep(500);
-}
-
-void	timeout_in_ms(struct timespec *ts, long ms)
-{
-	struct timeval	tv;
-	long			usec;
-
-	gettimeofday(&tv, NULL);
-	usec = tv.tv_usec + ms * 1000;
-	ts->tv_sec = tv.tv_sec + usec / 1000000;
-	ts->tv_nsec = (usec % 1000000) * 1000;
 }

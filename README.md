@@ -79,7 +79,7 @@ timestamp_in_ms X burned out
 | `main.c`     | starts the coder threads and the monitor, joins them        |
 | `parse.c`    | argument validation                                         |
 | `init.c`     | allocation, seating (left/right dongle), cleanup            |
-| `time.c`     | time in ms, interruptible sleep, timeout for cond waits     |
+| `time.c`     | time in ms, interruptible sleep                             |
 | `log.c`      | stop flag + serialized logging                              |
 | `heap.c`     | the priority queue (binary min-heap)                        |
 | `dongle.c`   | queueing for the dongles and deciding when a coder may start|
@@ -113,7 +113,8 @@ timestamp_in_ms X burned out
 4. **Compile** – the coder logs two `has taken a dongle` lines, updates
    `last_compile`, logs `is compiling`, sleeps `time_to_compile`, increments
    its compile counter, then releases both dongles
-   (`ready_at = now + dongle_cooldown`) and wakes up the waiting coders.
+   (`ready_at = now + dongle_cooldown`). Waiting coders re-check every 0.1 ms,
+   so they notice the release almost immediately.
 5. **Monitor** – a separate thread checks every coder about every 1 ms. If
    `now - last_compile > time_to_burnout`, it prints `burned out` and stops the
    simulation. If every coder reached `number_of_compiles_required`, it
@@ -179,9 +180,9 @@ With it, the waiting coder is never pushed past its deadline by a neighbour.
 ### Cooldown
 
 On release, each dongle stores `ready_at = now + dongle_cooldown`, and
-`is_free()` refuses it while `now < ready_at`. Waiting coders use
-`pthread_cond_timedwait` with a 1 ms timeout, so they re-check the cooldown
-regularly even if nobody signals them.
+`is_free()` refuses it while `now < ready_at`. Waiting coders re-check every
+0.1 ms (they release `table_mutex`, `usleep(100)`, and lock it again), so they
+take the dongle almost as soon as the cooldown is over.
 
 ### Precise burnout detection
 
@@ -201,8 +202,8 @@ burnout line inside the same `print_mutex` section.
 
 ### Clean shutdown, no leaks
 
-All threads are joined (`pthread_join`). Then every mutex and condition
-variable is destroyed and the two arrays (`coders`, `dongles`) are freed.
+All threads are joined (`pthread_join`). Then every mutex is destroyed and
+the two arrays (`coders`, `dongles`) are freed.
 There are no global variables. If a `pthread_create` fails, the simulation is
 stopped and the threads already created are joined before cleanup.
 
@@ -212,20 +213,25 @@ stopped and the threads already created are joined before cleanup.
 |------------------------------------|-------------------------------------------------------------|
 | `dongle.mutex` (one per dongle)    | the dongle's state: `in_use`, `ready_at` and its heap       |
 | `sim.table_mutex`                  | makes "check both dongles + take both" one atomic step      |
-| `sim.table_cond`                   | waiting coders sleep on it; a release wakes them all        |
 | `coder.mutex` (one per coder)      | `last_compile` and `compiles` (shared with the monitor)     |
 | `sim.stop_mutex`                   | the `stopped` flag (end of simulation)                      |
 | `sim.print_mutex`                  | stdout, so log lines never interleave                       |
 
 **Coders ↔ dongles.** In `take_dongles()`, the coder locks `table_mutex` and
 pushes its request into both dongle heaps (each under that dongle's mutex). It
-then calls `try_start()`. If it can't start, it sleeps with
-`pthread_cond_timedwait(&table_cond, &table_mutex, 1 ms)` and tries again.
-The condition is always re-checked after waking up, so a spurious or timed-out
-wake-up is harmless. When a coder finishes compiling, `release_dongles()` locks
-`table_mutex`, marks both dongles free with their new `ready_at`, and calls
-`pthread_cond_broadcast(&table_cond)` so the waiting neighbours re-check right
-away.
+then calls `try_start()`. If it can't start, it unlocks `table_mutex`,
+sleeps 0.1 ms (`usleep(100)`), locks it again and retries. Unlocking while
+sleeping is what lets the other coders release and take dongles in the
+meantime. When a coder finishes compiling, `release_dongles()` locks
+`table_mutex` and marks both dongles free with their new `ready_at`; the
+waiting neighbours see it on their next check.
+
+We chose this simple "re-check every 0.1 ms" wait instead of a condition
+variable (which the subject allows but does not require). A version with
+`pthread_cond_timedwait` worked too, but `valgrind --tool=helgrind` reports
+warnings from inside glibc's own timed-wait code. Without the condition
+variable, helgrind, DRD and ThreadSanitizer all report 0 errors, and the
+waiting cost is negligible (a few comparisons every 0.1 ms per waiting coder).
 
 Example of a race this prevents: two neighbours both see the shared dongle
 free and both take it. That can't happen here, because checking and taking
@@ -251,6 +257,7 @@ the burnout message.
 The project was tested on Linux with:
 
 * `valgrind --leak-check=full`: 0 bytes in use at exit, 0 errors;
+* `valgrind --tool=helgrind` and `valgrind --tool=drd`: 0 errors;
 * `-fsanitize=thread` (ThreadSanitizer): no data races reported;
 * `norminette`: no errors;
 * a log-checking script run over many configurations (2 to 200 coders,
@@ -264,7 +271,7 @@ The project was tested on Linux with:
 ## Resources
 
 * [POSIX threads programming – LLNL tutorial](https://hpc-tutorials.llnl.gov/posix/)
-* `man pthread_mutex_lock`, `man pthread_cond_timedwait`, `man gettimeofday`
+* `man pthread_mutex_lock`, `man pthread_create`, `man gettimeofday`, `man usleep`
 * [Dining philosophers problem – Wikipedia](https://en.wikipedia.org/wiki/Dining_philosophers_problem)
 * [Deadlock & Coffman conditions – Wikipedia](https://en.wikipedia.org/wiki/Deadlock_(computer_science))
 * [Earliest Deadline First scheduling – Wikipedia](https://en.wikipedia.org/wiki/Earliest_deadline_first_scheduling)

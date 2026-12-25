@@ -6,7 +6,7 @@
 /*   By: eyared <eyared@student.42.fr>              +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/02 14:35:03 by eyared            #+#    #+#             */
-/*   Updated: 2026/12/05 15:58:44 by eyared           ###   ########.fr       */
+/*   Updated: 2026/12/25 15:16:38 by eyared           ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -59,7 +59,6 @@ int	init_sim(t_sim *sim)
 	pthread_mutex_init(&sim->stop_mutex, NULL);
 	pthread_mutex_init(&sim->print_mutex, NULL);
 	pthread_mutex_init(&sim->table_mutex, NULL);
-	pthread_cond_init(&sim->table_cond, NULL);
 	init_dongles(sim);
 	init_coders(sim);
 	return (1);
@@ -79,7 +78,6 @@ void	cleanup_sim(t_sim *sim)
 	pthread_mutex_destroy(&sim->stop_mutex);
 	pthread_mutex_destroy(&sim->print_mutex);
 	pthread_mutex_destroy(&sim->table_mutex);
-	pthread_cond_destroy(&sim->table_cond);
 	free(sim->coders);
 	free(sim->dongles);
 }
